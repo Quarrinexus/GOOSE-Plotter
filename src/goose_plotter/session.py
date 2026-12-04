@@ -27,7 +27,7 @@ VERSION = 11
 KEY = "goose_plotter_session"
 FORMAT = 12
 # Not saved: what the last draw found, and what the controls show.
-SKIP = {"shown", "error", "found", "step", "picked", "lines", "selected", "source"}
+SKIP = {"shown", "error", "found", "step", "picked", "lines", "selected"}
 # Settings that must be one of a menu's keys; anything else gets the default.
 # Per class: a Panel's window is the FFT's.
 CHOICES = {
@@ -103,15 +103,12 @@ def _plain(obj):
 
 
 def dump(panels, layout, links):
-    """The layout, every panel's settings and lines (with a derived panel's
-    source cell while it has one), and the links, in a fixed order so equal
-    states dump equal (undo compares them)."""
+    """The layout, every panel's settings and lines, and the links, in a fixed
+    order so equal states dump equal (undo compares them)."""
     out = {}
     for cell, p in sorted(panels.items()):
         data = _plain(p)
         data["lines"] = [{**_plain(l), "steps": dump_steps(l.steps)} for l in p.lines]
-        if p.source is not None:
-            data["source"] = cell_key(p.source)
         out[cell_key(cell)] = data
     saved_links = [
         {"a": a, "b": b, "sync": link.sync, "frozen": link.frozen}
@@ -182,7 +179,7 @@ def load(state):
             panels[cell] = Panel()
             continue
         lines = [_build(Line, l) for l in data.get("lines") or []] or [Line()]
-        panels[cell] = _build(Panel, data, lines=lines, source=_source(data, grid))
+        panels[cell] = _build(Panel, data, lines=lines)
     seen = set()
     for (
         p
@@ -207,12 +204,3 @@ def _links(saved, panels):
             link.sync = " ".join(k for k in SYNC if k in link.sync.split())
             links[pair] = link
     return links
-
-
-def _source(data, grid):
-    """The cell in `data`'s "source", if it's one of the grid's."""
-    try:
-        source = key_cell(data["source"])
-    except TypeError, KeyError, ValueError, AttributeError:
-        return None
-    return source if source in grid else None

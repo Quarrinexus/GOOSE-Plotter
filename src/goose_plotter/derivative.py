@@ -6,7 +6,7 @@ import numpy as np
 
 from goose_plotter.spectrum import even_grid
 
-# Operation stored on a Panel with a source -> name shown in the Tk controls
+# A derivative step's order (Step.d_order) -> name shown in the Tk controls
 # (ASCII: Tk's core fonts can garble superscripts). "fft" is spectrum's.
 ORDERS = {"d1": "First", "d2": "Second"}
 LABELS = {"d1": "$dy/dx$", "d2": "$d^2y/dx^2$"}  # for the plot, in mathtext

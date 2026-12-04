@@ -51,7 +51,6 @@ from goose_plotter.model import (
     GRIDS,
     KINDS,
     LEGENDS,
-    MAX_GRID,
     RANGES,
     SYNC,
     TRANSFORMS,
@@ -220,9 +219,6 @@ class Plotter(tk.Tk):
         self.marks = {}  # cell -> Measure's artists on it: region, markers, their labels
         self.measured = {}  # cell -> what Measure read off its selected line, as last drawn
         self.pick_target = "cut"  # which range it sets: "cut" or "measure"
-        self.derive_pick = (
-            None  # (source cell, operation) while the user clicks where it goes
-        )
         self.link_pick = None  # cell while the user clicks a panel to link it to
         self.links = {}  # frozenset of two panel ids -> Link; see _link_partners
         # The plots, one per tab above the plot: {"n": its number, "state": what
@@ -772,16 +768,6 @@ class Plotter(tk.Tk):
                 self.add_menu.add_separator()
             self.add_menu.add_command(
                 label=name, command=lambda kind=kind: self.add_step(kind)
-            )
-        self.add_menu.add_separator()
-        for kind in TRANSFORMS:
-            self.add_menu.add_command(
-                label=f"{KINDS[kind]} in a new panel",
-                command=lambda kind=kind: self.new_derived_panel(kind),
-            )
-            self.add_menu.add_command(
-                label=f"{KINDS[kind]} in another panel...",
-                command=lambda kind=kind: self.existing_derived_panel(kind),
             )
         add = ttk.Button(row, text="Add step", width=1)
         add.configure(
@@ -2035,8 +2021,7 @@ class Plotter(tk.Tk):
         self._redraw_selected(keep, others)
 
     def _redraw_selected(self, keep="", others="x", merge=False):
-        """Redraw the selected panel and those tied to it (its derived or data panel,
-        and panels linked to it), keeping the selected one's x and/or y limits
+        """Redraw the selected panel and those tied to it through links, keeping the selected one's x and/or y limits
         if `keep` says and the others' if `others` does."""
         views = {}
         for cell in self._tied(self.selected):
@@ -2048,7 +2033,7 @@ class Plotter(tk.Tk):
                 a for a in wanted if not getattr(ax, f"get_autoscale{a}_on")()
             )
             views[cell] = wanted, ax.get_xlim(), ax.get_ylim()
-        for cell in views:  # data panels first: the derived panels use what they draw
+        for cell in views:
             self._draw_panel(cell)
         kept = {
             cell: view
@@ -2328,8 +2313,6 @@ class Plotter(tk.Tk):
             kind = view(drawn[0].steps)
             if kind:  # short, as these often sit beside or under their data
                 heading = "FFT" if kind == "fft" else derivative.HEADINGS[kind]
-                if p.source is not None:
-                    heading += f" of panel {self._number(p.source)}"
             resolution = self._resolution(drawn[0]) if kind == "fft" else np.nan
             if np.isfinite(resolution):  # the frequency resolution
                 heading += f" · ΔF {resolution:.3g}"
@@ -2488,10 +2471,6 @@ class Plotter(tk.Tk):
                 self._read_point(event)
                 return
             self.stop_picking()  # another panel: select it instead
-        if self.derive_pick is not None:  # the click chooses where it goes
-            source, operation = self.derive_pick
-            self._put_derived(source, cell, operation)
-            return
         if self.link_pick is not None:  # the click chooses whose data to link to
             self._link(self.link_pick, cell)
             return
@@ -2662,8 +2641,6 @@ class Plotter(tk.Tk):
         self.panels = {
             cell: self.panels.get(cell) or template.copy() for cell in layout.cells()
         }
-        # A derived panel whose data panel is gone keeps its lines and what it
-        # shows; _build_axes forgets that source.
         if self.selected not in self.panels:
             self.selected = (0, 0)
         self.layout = layout
@@ -2689,11 +2666,6 @@ class Plotter(tk.Tk):
         kept = [c for c in order if c != gone]
         moved = dict(zip(kept, layout.cells()))  # old cell -> new cell
         panels = {moved[c]: self.panels[c] for c in kept}
-        for (
-            p
-        ) in panels.values():  # a panel derived from the deleted one keeps its lines
-            if p.source is not None:
-                p.source = moved.get(p.source)
         self.panels, self.layout = panels, layout
         # The panel that took its place, or the new last one.
         new_order = layout.cells()
@@ -2723,83 +2695,9 @@ class Plotter(tk.Tk):
         self._sync_inputs(self.selected)
         self._redraw_selected(others="")
 
-    # --- derived panels: FFTs and derivatives -----------------------------
-
     def _number(self, cell):
         """A panel's number as the user sees it: 1, 2, ... across then down."""
         return self.layout.number(cell)
-
-    NAMES: ClassVar = {"fft": "FFT", "derivative": "derivative"}  # for messages
-
-    def _derived(self, source, kind):
-        """A new panel of `source`'s lines, each with an FFT or Derivative step
-        (`kind`) added at its end, linked to it with every Sync box ticked. A
-        link shares the steps before such a step (model.split_steps), so the
-        new panel follows its data panel's processing and keeps its own FFT."""
-        p = self.panels[source]
-        lines = []
-        for l in p.lines:
-            new = l.copy()
-            new.steps, new.step, new.picked = l.steps + (Step(kind),), len(l.steps), ()
-            lines.append(new)
-        derived = Panel(lines, p.selected, source=source)
-        self.links[frozenset((p.id, derived.id))] = Link(" ".join(SYNC))
-        return derived
-
-    def new_derived_panel(self, kind):
-        """Add a row below, like the selected panel's, with its FFT or
-        derivative (`kind`, a step kind) under it and the rest empty."""
-        self.stop_picking()
-        source = self.selected
-        if self.layout.rows >= MAX_GRID:
-            self._say("The layout is full; put it in another panel.", error=True)
-            return
-        row, count = self.layout.rows, self.layout.counts[source[0]]
-        for c in range(count):
-            self.panels[row, c] = Panel()
-        self.panels[row, source[1]] = self._derived(source, kind)
-        self.layout = self.layout.with_counts((*self.layout.counts, count))
-        self.selected = (row, source[1])
-        self._build_axes()
-        self._load_controls()
-
-    def existing_derived_panel(self, kind):
-        """Wait for a click on the panel the selected one's FFT or derivative should go in."""
-        self.stop_picking()
-        if len(self.panels) == 1:
-            self._say("There's only one panel; put it in a new panel.", error=True)
-            return
-        self.derive_pick = self.selected, kind
-        self._say(f"Click the panel to put the {self.NAMES[kind]} in; Esc cancels.")
-
-    def _put_derived(self, source, target, kind):
-        self.stop_picking()
-        old = self.panels[target]
-        if target == source:
-            self._say(
-                f"Click a different panel for the {self.NAMES[kind]}.", error=True
-            )
-            return
-        dependents = [c for c, p in self.panels.items() if p.source == target]
-        replaced = ""
-        if any(l.shown for l in old.lines) or dependents:
-            replaced = (
-                f"Panel {self._number(target)}'s lines were replaced"
-                + (
-                    ", and the panels made from it no longer follow it"
-                    if dependents
-                    else ""
-                )
-                + "; Ctrl+Z puts them back."
-            )
-        for c in dependents:  # made from what's replaced: they keep their lines
-            self.panels[c].source = None
-        self.panels[target] = self._derived(source, kind)
-        self.selected = target
-        self._build_axes()
-        self._load_controls()
-        if replaced:
-            self._say(replaced)
 
     # --- axes -------------------------------------------------------------
 
@@ -3027,16 +2925,10 @@ class Plotter(tk.Tk):
 
     def _tidy_links(self):
         """Drop links to panels that are gone (deleted, replaced or outside the
-        layout), and forget a derived panel's source once no link joins them."""
+        layout)."""
         ids = {p.id for p in self.panels.values()}
         for pair in [pair for pair in self.links if not pair <= ids]:
             del self.links[pair]
-        for cell, p in self.panels.items():
-            if p.source is not None and (
-                p.source not in self.panels
-                or self._pair(cell, p.source) not in self.links
-            ):
-                p.source = None
 
     def _numbers(self, cells):
         """'2, 3 and 5' for those panels."""
@@ -3155,13 +3047,9 @@ class Plotter(tk.Tk):
         )  # beside any there are
 
     def stop_picking(self):
-        """End a range drag or a pick of where a derived panel or link goes, if one is under way."""
-        if (
-            self.derive_pick is not None
-            or self.link_pick is not None
-            or self.point_pick
-        ):
-            self.derive_pick = self.link_pick = None
+        """End a range drag or a pick of what a link goes to, if one is under way."""
+        if self.link_pick is not None or self.point_pick:
+            self.link_pick = None
             self.point_pick = False
             self._say("")
         if self.picker:
@@ -4060,12 +3948,7 @@ class Plotter(tk.Tk):
         self.status_timer = None
         # Instructions for a pick under way ("Click the panel...") stay until
         # it ends, which clears them.
-        if (
-            self.derive_pick is None
-            and self.link_pick is None
-            and not self.picker
-            and not self.point_pick
-        ):
+        if self.link_pick is None and not self.picker and not self.point_pick:
             self.status.configure(text="")
 
     def _default_name(self):

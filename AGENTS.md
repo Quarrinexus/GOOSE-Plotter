@@ -184,10 +184,6 @@ last active one. Nothing about the panel says it's a spectrum. So:
   keeps its own tail. Counting off ones too matters: an FFT turned off
   must not be overwritten by the next sync. A data panel and its FFT panel
   share their processing; the FFT and what follows is the FFT panel's.
-- "FFT in a new panel" / "in another panel..." (`_derived`) copy the lines
-  with the step added at the end and link them with every SYNC key; `source`
-  is only for "FFT of panel N" in the title, and `_tidy_links` clears it
-  once no link joins them.
 - A Cut's range is in the x at its place in the steps; Pick reads the
   drawn x, so it's refused for a Cut with an active FFT after it.
 - `spectrum.even_grid` bins at bin centres for FFTs; derivatives pass
@@ -247,8 +243,7 @@ objects, and axis ranges and zoom are each panel's own. So:
   panel's link with `link_partner` (an id), else its first. Freeze, Unlink
   and the Sync boxes act on it; ticking a box or unfreezing sends the
   selected panel's settings across it.
-- `_tidy_links`, run by `_build_axes`, drops links to panels that are gone
-  and clears a panel's `source` once no link joins it to that panel.
+- `_tidy_links`, run by `_build_axes`, drops links to panels that are gone.
 - `session.dump` / `load` carry the links (sorted, so undo compares equal
   states equal).
 
@@ -318,8 +313,8 @@ order and `layout.number` the panel number. So:
   (`_step_panel` clamps the column going up or down). `set_counts` resizes
   (`set_layout(rows, cols)` is an even grid); `layout.with_counts` keeps
   sizes that still fit, `layout.without(cell)` is a deletion (the row
-  closes up, or goes), and `delete_panel` moves panels and their `source`
-  cells by zipping the old reading order with the new.
+  closes up, or goes), and `delete_panel` moves panels by zipping the
+  old reading order with the new.
 - `_build_axes` makes a gridspec of rows (`row_grid`) and one of panels per
   row (`col_grids`), kept so a drag can change their ratios.
 - **Dragging gaps**: `_find_dividers` runs on every on-screen draw (not a

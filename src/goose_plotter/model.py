@@ -421,14 +421,10 @@ class Link:
 class Panel:
     """One subplot: its lines and which of them the controls edit.
 
-    A panel made by "FFT in a new panel" (or a derivative) holds copies of its
-    data panel's lines with that step added, linked to it; `source` is that
-    data panel's cell while the link lasts, for its title.
     `id` names the panel for its links, as its cell can change."""
 
     lines: list = field(default_factory=lambda: [Line()])
     selected: int = 0
-    source: tuple | None = None
     id: str = field(default_factory=lambda: uuid4().hex[:8])
     # Typed axis ranges, in the plotted units; None: that end is automatic.
     x_min: float | None = None

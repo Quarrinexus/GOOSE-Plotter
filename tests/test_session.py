@@ -37,7 +37,7 @@ def state(**panel_kw):
         label="mine",
     )
     data = Panel([line, Line(run="r.003")], **panel_kw)
-    fft = Panel([l.copy() for l in data.lines], source=(0, 0))
+    fft = Panel([l.copy() for l in data.lines])
     for l in fft.lines:
         l.steps += (Step("fft", pad=4),)
     links = {frozenset((data.id, fft.id)): Link(" ".join(SYNC))}
@@ -52,7 +52,6 @@ def test_round_trip_through_json():
     assert loaded[(0, 0)].lines[0].steps == STEPS
     assert loaded[(0, 0)].title == "$B$ sweep" and loaded[(0, 0)].x_min == 0.1
     assert loaded[(1, 0)].lines[0].steps[-1] == Step("fft", pad=4)
-    assert loaded[(1, 0)].source == (0, 0)
     assert loaded_links == links
     # Undo compares dumps, so a loaded state must dump the same as the original.
     assert session.dump(loaded, layout, loaded_links) == dumped

@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from goose_plotter import settings
+from goose_plotter.model import SYNC
 
 F = 50.0  # the oscillation's frequency in 1/B, in T
 B_HIGH, B_LOW = 28.0, 4.0
@@ -124,6 +125,25 @@ def add_step(app, kind, **settings):
         app._set_step(line, line.step, replace(line.chosen, **settings))
         app._steps_changed(before)
     return app.panel.line.chosen
+
+
+def fft_panel(app, kind="fft"):
+    """The selected panel's FFT (or derivative, `kind`) in a new row below,
+    as Layout, Link with every Sync box ticked, and Add step make one: the
+    new panel copies the selected one, follows its processing and adds the
+    step after it. Selects the new panel and returns its cell."""
+    source, cell = app.selected, (app.layout.rows, 0)
+    app.set_counts((*app.layout.counts, 1))
+    app._link(cell, source)
+    app.selected = cell
+    app._load_controls()
+    for key in SYNC:
+        app.sync_vars[key].set(True)
+        app.set_sync(key)
+    line = app.panel.line
+    line.step = len(line.steps) - 1  # after its last step
+    app.add_step(kind)
+    return cell
 
 
 def steps_of(line, kind):

@@ -44,11 +44,11 @@ def test_rows_can_hold_different_numbers_of_panels(app):
 def test_deleting_a_panel_closes_up_its_row(app):
     plot(app)
     app.set_counts((2, 1))
-    app._put_derived((0, 1), (1, 0), "fft")
+    second = app.panels[0, 1]
     app.selected = (0, 0)
     app.delete_panel()
     assert app.layout.counts == (1, 1)
-    assert app.panels[1, 0].source == (0, 0)  # its data panel moved along
+    assert app.panels[0, 0] is second  # moved back one place
     app.selected = (1, 0)
     app.delete_panel()  # the last in its row: the row goes
     assert app.layout.counts == (1,)

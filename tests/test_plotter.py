@@ -6,7 +6,17 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from conftest import B_HIGH, B_LOW, F, add_step, cutting, drawn, plot, steps_of
+from conftest import (
+    B_HIGH,
+    B_LOW,
+    F,
+    add_step,
+    cutting,
+    drawn,
+    fft_panel,
+    plot,
+    steps_of,
+)
 
 from goose_plotter import background, model, session
 from goose_plotter.model import Step
@@ -36,10 +46,9 @@ def test_fft_panel_finds_the_oscillation(app):
     add_step(
         app, "subtract", degree=10
     )  # 5, the default, leaves too much of the 1/x background
-    app.new_derived_panel("fft")
+    fft_panel(app)
     frequency, amplitude = drawn(app, (1, 0))
     assert frequency[np.argmax(amplitude)] == pytest.approx(F, rel=0.05)
-    assert app.panels[(1, 0)].source == (0, 0)
 
 
 def test_cut_steps_each_remove_one_range(app):
@@ -63,7 +72,7 @@ def test_cutting_both_ends_sets_the_fft_resolution(app):
     plot(app, x_fn="1/x")
     add_step(app, "cut", cuts=((None, 0.05),))
     add_step(app, "cut", cuts=((0.15, None),))  # left: 0.05 to 0.15
-    app.new_derived_panel("fft")
+    fft_panel(app)
     assert app.axes[(1, 0)].get_title().endswith("ΔF 10")
 
 
@@ -72,7 +81,7 @@ def test_cut_steps_after_an_fft_cut_its_spectrum_in_f(app):
     They're the FFT panel's own, so the data panel isn't cut."""
     plot(app, x_fn="1/x")
     add_step(app, "subtract")
-    app.new_derived_panel("fft")
+    fft_panel(app)
     fft = app.panels[(1, 0)]
     assert [s.kind for s in fft.line.steps] == ["subtract", "fft"]
     app.axes[(1, 0)].set_xlim(0, 5000)  # zoomed out: the cut fits the view to it
@@ -169,7 +178,7 @@ def test_links_share_what_they_tick(app):
 
 def test_derived_panels_follow_every_setting(app):
     plot(app)
-    app.new_derived_panel("derivative")
+    fft_panel(app, "derivative")
     app.selected = (0, 0)
     app._load_controls()
     add_step(app, "cut")
@@ -440,7 +449,7 @@ def test_a_change_goes_down_a_chain_of_links(app):
     app.selected = (1, 0)
     app._load_controls()
     add_step(app, "subtract")
-    app.new_derived_panel("fft")  # panel 3, the FFT of 2
+    fft_panel(app)  # panel 3, the FFT of 2
     fft = app.panels[(2, 0)]
     app.selected = (0, 0)
     app._load_controls()
@@ -532,11 +541,6 @@ def test_tab_order(app):
         "-",
         "FFT",
         "Derivative",
-        "-",
-        "FFT in a new panel",
-        "FFT in another panel...",
-        "Derivative in a new panel",
-        "Derivative in another panel...",
     ]
     assert app.step_list.list["height"] == 4  # rows, growing to 8; more scroll
 
@@ -723,7 +727,7 @@ def test_a_fit_curve_is_drawn_over_the_line(app):
     # Not on an FFT of the line.
     app.fit_function.set("A * sin(B * x + C)")
     app.apply_controls()
-    app.new_derived_panel("fft")
+    fft_panel(app)
     assert not app.curves[(1, 0)] and len(app.axes[(1, 0)].lines) == 1
 
 
@@ -746,7 +750,7 @@ def test_show_only_fit_puts_the_fit_in_the_lines_place(app):
     )
     assert not app.curves[app.selected]  # the line is the fit: no curve over it
     assert "fit A * sin(B * x + C)" in app.line_list.get(0)
-    app.new_derived_panel("fft")  # its FFT is the fit's
+    fft_panel(app)  # its FFT is the fit's
     frequency, amplitude = drawn(app, (1, 0))
     assert frequency[np.argmax(amplitude)] == pytest.approx(F, rel=0.05)
     app.selected = (0, 0)
@@ -840,7 +844,7 @@ def test_despike_turns_spikes_into_gaps(app):
     app.despike_threshold.set("0")  # refused: the last good one stays
     app.apply_controls()
     assert line.chosen.threshold == 5
-    app.new_derived_panel("fft")  # its line follows the data panel's steps
+    fft_panel(app)  # its line follows the data panel's steps
     assert app.panels[(1, 0)].lines[0].steps[0].despiking == (21, 5.0)
     app.selected = (0, 0)
     app._load_controls()
@@ -895,8 +899,8 @@ def test_advanced_fitting_goes_along_the_chain_to_the_fft(app):
     app.selected = (1, 0)
     app._load_controls()
     add_step(app, "subtract")
-    app.new_derived_panel("fft")
-    fft = next(p for p in app.panels.values() if p.source is not None)
+    cell = fft_panel(app)  # the layout's panels are new after it
+    fft = app.panels[cell]
     app.selected = (1, 0)
     app._load_controls()
     app.advanced.set(True)
@@ -1071,22 +1075,6 @@ def test_toolbar_is_drawn_in_the_windows_style(app):
     assert zoom.var.get() == 1
     bar.zoom()
     assert zoom.var.get() == 0
-
-
-def test_making_an_fft_over_a_plotted_panel_asks_nothing(app):
-    """It replaces the panel's lines at once, says so, and Ctrl+Z puts them back."""
-    plot(app)
-    app.set_layout(1, 2)
-    app.selected = (0, 1)
-    app._load_controls()
-    plot(app, run="Cambridge_Sep_26.003")
-    app._put_derived((0, 0), (0, 1), "fft")
-    assert (
-        app.panels[0, 1].line.steps == (Step("fft"),) and "Ctrl+Z" in app.status["text"]
-    )
-    app.undo()
-    assert app.panels[0, 1].line.steps == ()
-    assert app.panels[0, 1].line.run == "Cambridge_Sep_26.003"
 
 
 def test_linking_to_fewer_lines_asks_nothing(app):

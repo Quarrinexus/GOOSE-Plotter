@@ -197,16 +197,13 @@ stay until it's done or cancelled.
   typed ranges and titles go, as they were in the old units (Ctrl+Z
   brings them back). Remove the step to see the data again. Fit curves
   before it aren't drawn, being in the data's units. To see the data and
-  its FFT side by side, Add step's **FFT in a new panel** (or **Derivative
-  in a new panel**) adds a row like the selected panel's, with a panel
-  under it holding copies of its lines with the step at their end;
-  **...in another panel...** puts them in the panel you click next
-  (replacing its lines; Ctrl+Z puts them back). The two are linked (see
-  Linked data below) with every Sync box ticked, and a link shares only
-  the steps *before* an FFT or Derivative: change the smoothing on either
-  and both redraw, while the FFT, and anything after it, stays the FFT
-  panel's own. A Cut before the FFT is in the data's x, so pick it on the
-  data panel, or type it.
+  its FFT side by side, add a panel with **Layout** (a new panel copies the
+  selected one), link it to the data panel (see Links below) with
+  **Steps** ticked, and add the FFT there. A link shares only the steps
+  *before* an FFT or Derivative: change the smoothing on either and both
+  redraw, while the FFT, and anything after it, stays the FFT panel's
+  own. A Cut before the FFT is in the data's x, so pick it on the data
+  panel, or type it.
 
   **Picking several steps**: Ctrl+click adds a step to the one chosen (or
   takes it out again), Shift+click picks every step from the chosen one to
@@ -294,10 +291,8 @@ stay until it's done or cancelled.
   Y axis in 1 reaches 2 and then the FFT, while 2's steps stay its own
   and still reach the FFT. A frozen link stops them. Adding or removing a line, though, happens in every
   panel joined through links, so lines stay paired. Cut ranges and x-unit
-  windows only cross between panels with the same x. A panel made by FFT
-  (or Derivative) in a new panel is linked to its data panel, with every
-  box ticked. Axis ranges
-  and zoom stay each panel's own. **Unlink** removes the chosen link, and
+  windows only cross between panels with the same x. Axis ranges and zoom
+  stay each panel's own. **Unlink** removes the chosen link, and
   **Freeze** pauses it, sharing nothing either way until **Unfreeze**, which
   sends the selected panel's settings across, carrying over what changed
   while it was frozen; the panel's other links carry on.

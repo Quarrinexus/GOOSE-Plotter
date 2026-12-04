@@ -1,7 +1,7 @@
 """Every control, tab, popup and pick, one after another, on one window: a
 check that nothing in the window raises."""
 
-from conftest import drawn, plot
+from conftest import drawn, fft_panel, plot
 from test_plotter import click
 
 from goose_plotter import smoothing
@@ -58,11 +58,9 @@ def exercise(app, tmp_path):
     app.add_step("fft")
     app.add_step("derivative")
     app.undo()
-    app.new_derived_panel("fft")
+    fft_panel(app)
     app.add_step("cut")  # of the spectrum
-    app.existing_derived_panel("derivative")
-    app.stop_picking()
-    app.new_derived_panel("derivative")
+    fft_panel(app, "derivative")
     app.link_panels()
     app.stop_picking()
     app.freeze()

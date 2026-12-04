@@ -1,7 +1,7 @@
 """FFT and Derivative steps, and links between a data panel and its FFT:
 they share the steps before the FFT, and each keeps its own from there."""
 
-from conftest import add_step, plot
+from conftest import add_step, fft_panel, plot
 
 from goose_plotter.model import Step, split_steps, view
 
@@ -21,7 +21,7 @@ def test_split_and_view():
 
 def fft_of_data(app):
     plot(app, x_fn="1/x")
-    app.new_derived_panel("fft")
+    fft_panel(app)
     return app.panels[0, 0], app.panels[1, 0]
 
 
@@ -59,7 +59,7 @@ def test_an_fft_turned_off_is_kept_through_a_sync(app):
 def test_two_fft_panels_keep_their_own_settings(app):
     _, fft = fft_of_data(app)
     select(app, (0, 0))
-    app.new_derived_panel("fft")
+    fft_panel(app)
     other = app.panels[2, 0]
     app._link((1, 0), (2, 0))
     select(app, (2, 0))
