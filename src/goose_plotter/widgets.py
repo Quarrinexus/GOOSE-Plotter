@@ -131,7 +131,8 @@ class ColourPicker(ttk.Frame):
         )
 
     def colour(self):
-        return to_hex(hsv_to_rgb(self.hsv))
+        r, g, b = hsv_to_rgb(self.hsv)
+        return to_hex((r, g, b))
 
     def set(self, colour):
         """Show `colour` without calling on_change."""
@@ -1038,7 +1039,7 @@ class StepList(ttk.Frame):
         return "break"  # on_choose shows the rows again, choice included
 
     def _motion(self, event):
-        if self.drag is None:
+        if self.drag is None or self.target is None:
             return
         i = min(max(self.list.nearest(event.y), 0), self.list.size() - 1)
         if i != self.target:  # move the row on screen; the steps move when it's let go
@@ -1145,7 +1146,7 @@ class TabStrip(tk.Canvas):
             )
             shape = (left, bottom, left + slant, top, right - slant, top, right, bottom)
             self.create_polygon(shape, fill=fill, outline="")
-            self.create_line(shape, fill=theme.BORDER)
+            self.create_line(list(shape), fill=theme.BORDER)
             if chosen:  # open onto what's below
                 self.create_line(left + 1, bottom, right, bottom, fill=self.open_colour)
             end = self.close_spans[key][0] if key in self.close_spans else right
@@ -1187,10 +1188,12 @@ class TabStrip(tk.Canvas):
 
     def _click(self, event):
         key = self.at(event.x)
-        if key == "+":
+        if key == "+" and self.on_add:
             self.on_add()
-        elif key in self.close_spans and (
-            self.close_spans[key][0] <= event.x <= self.close_spans[key][1]
+        elif (
+            self.on_close
+            and key in self.close_spans
+            and (self.close_spans[key][0] <= event.x <= self.close_spans[key][1])
         ):
             self.on_close(key)
         elif key is not None:

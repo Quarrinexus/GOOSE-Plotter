@@ -5,17 +5,19 @@ import io
 import json
 import math
 import tkinter as tk
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from tkinter import filedialog, simpledialog, ttk
 from tkinter import font as tkfont
-from typing import ClassVar
+from typing import Any, ClassVar, cast
 
 import numpy as np
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
 from matplotlib.widgets import SpanSelector
 from PIL import Image, ImageDraw, ImageTk
 
@@ -110,6 +112,24 @@ class LineError(Exception):
     """A line that couldn't be drawn; the text is as Line.error holds it."""
 
 
+class ChoiceVar(tk.StringVar):
+    """A Combobox's variable, which keeps the box, for setting its values."""
+
+    box: ttk.Combobox
+
+
+class FunctionVar(tk.StringVar):
+    """A Function box's variable; `show_label()` updates its toggle's text."""
+
+    show_label: Callable[[], None]
+
+
+class Section(ttk.Frame):
+    """What a triangle toggle shows or hides; `refresh()` updates the toggle."""
+
+    refresh: Callable[[], None]
+
+
 def title(names):
     """Panel title: 'run 005, 003', or the dataset names if they aren't runs."""
     numbers = [run_number(n) for n in names]
@@ -182,7 +202,7 @@ class Plotter(tk.Tk):
         self.datasets = {}  # dataset name -> file, from the data folder
         self.layout = Layout()  # rows of panels, and their sizes
         self.panels = {(0, 0): Panel()}  # (row, col) -> Panel
-        self.selected = (0, 0)
+        self.selected: tuple[int, int] = (0, 0)
         self.axes = {}  # (row, col) -> matplotlib Axes
         self.artists = {}  # (row, col) -> {matplotlib Line2D: line index}
         self.curves = {}  # (row, col) -> {its fit curves' Line2D: (line index, step index)}
@@ -485,9 +505,9 @@ class Plotter(tk.Tk):
         for w in parts:
             w.pack_forget()
         for w in reversed(tools):  # packed from the right, so the last first
-            w.pack(**(options[w] | {"side": tk.RIGHT}))
+            w.pack(options[w], side=tk.RIGHT)
         for w in texts:
-            w.pack(**(options[w] | {"side": tk.RIGHT}))
+            w.pack(options[w], side=tk.RIGHT)
 
     # --- keyboard ---------------------------------------------------------
 
@@ -637,7 +657,7 @@ class Plotter(tk.Tk):
         self, parent, label, values, default="", width=24, pady=(8, 2), **kwargs
     ):
         ttk.Label(parent, text=label).pack(anchor=tk.W, pady=pady)
-        var = tk.StringVar(value=default)
+        var = ChoiceVar(value=default)
         box = ttk.Combobox(
             parent,
             textvariable=var,
@@ -668,7 +688,7 @@ class Plotter(tk.Tk):
         arrow.pack(side=tk.LEFT, padx=(0, 4))
         label = ttk.Label(toggle, foreground=theme.MUTED)
         label.pack(side=tk.LEFT)
-        body = ttk.Frame(parent)
+        body = Section(parent)
 
         def refresh():
             is_open = bool(body.winfo_manager())
@@ -701,7 +721,7 @@ class Plotter(tk.Tk):
         ttk.Label(parent, text=label, width=7).grid(
             row=row, column=0, sticky=tk.W, pady=(0, 3)
         )
-        var = tk.StringVar()
+        var = ChoiceVar()
         box = ttk.Combobox(
             parent, textvariable=var, state="readonly", width=1, **kwargs
         )
@@ -712,7 +732,7 @@ class Plotter(tk.Tk):
 
     def _function_box(self, parent, name):
         """A collapsed 'Function' toggle that opens to an entry box."""
-        var = tk.StringVar(value=name)
+        var = FunctionVar(value=name)
 
         def text(is_open):
             # Collapsed but in use: show the function so it isn't forgotten.
@@ -944,7 +964,7 @@ class Plotter(tk.Tk):
             # From an odd number to the next odd one; from an even one to the odd beside it.
             n += 2 * direction if n % 2 else direction
             # No lower than the smallest odd window the order allows (order < window - 1).
-            self.window.set(max(n, 3, order + 2 if order % 2 else order + 3))
+            self.window.set(str(max(n, 3, order + 2 if order % 2 else order + 3)))
             self._soon(self.apply_controls)
             return "break"
 
@@ -1016,7 +1036,7 @@ class Plotter(tk.Tk):
         report = None
         if step is not None and step.kind in ("fit", "subtract") and l.shown:
             report = self.fit_reports.get((self._data_key(l), l.step))
-        if report is None:
+        if step is None or report is None:
             self._say(
                 "There is no fit to report: the step is off, or its fit failed.",
                 error=True,
@@ -1805,7 +1825,7 @@ class Plotter(tk.Tk):
                     style="Tab.Toolbutton",
                     command=lambda: self.choose_link(self.link_var.get()),
                 ).pack(side=tk.LEFT, padx=(0, 2))
-            self.link_var.set(self.link_partner)
+            self.link_var.set(self.link_partner or "")
             freeze["text"] = "Unfreeze" if link.frozen else "Freeze"
             for key, var in self.sync_vars.items():
                 var.set(key in link.synced)
@@ -2335,7 +2355,7 @@ class Plotter(tk.Tk):
                     ax.grid(
                         True,
                         which="minor",
-                        axis=p.grid_axis,
+                        axis=cast(Any, p.grid_axis),  # a key of GRID_AXES
                         ls=p.grid_style,
                         lw=0.3,
                         alpha=0.4,
@@ -2343,7 +2363,7 @@ class Plotter(tk.Tk):
                 ax.grid(
                     True,
                     which="major",
-                    axis=p.grid_axis,
+                    axis=cast(Any, p.grid_axis),
                     ls=p.grid_style,
                     lw=0.4,
                     alpha=0.8,
@@ -2363,7 +2383,8 @@ class Plotter(tk.Tk):
                     ax.legend(fontsize=8, loc="center left", bbox_to_anchor=(1.02, 0.5))
                 else:
                     ax.legend(
-                        fontsize=8, loc="best" if p.legend == "auto" else p.legend
+                        fontsize=8,
+                        loc="best" if p.legend == "auto" else cast(Any, p.legend),
                     )
             # Typed ranges; an end left blank stays where autoscaling put it.
             if p.x_min is not None or p.x_max is not None:
@@ -2866,6 +2887,12 @@ class Plotter(tk.Tk):
 
     def use_view(self):
         """Fill the range boxes with what the selected panel shows now, e.g. after zooming."""
+        if self.axes_popup is None:
+            return
+        if self.axes_popup is None:
+            return
+        if self.axes_popup is None:
+            return
         ax = self.axes[self.selected]
         self.axes_popup.set_view(ax.get_xlim(), ax.get_ylim())
         self.apply_axes()
@@ -3316,7 +3343,7 @@ class Plotter(tk.Tk):
         for artist in self.marks.get(cell, []):
             try:
                 artist.remove()
-            except (ValueError, NotImplementedError):  # already gone with the axes
+            except ValueError, NotImplementedError:  # already gone with the axes
                 pass
         self.marks[cell] = marks = []
         read = self.measured[cell] = self._read(cell)
@@ -3337,7 +3364,7 @@ class Plotter(tk.Tk):
                         low, high, color=theme.ACCENT, alpha=0.08, lw=0, zorder=0
                     )
                 )
-        style = {
+        style: dict[str, Any] = {
             "color": theme.TEXT,
             "fontsize": 7,
             "textcoords": "offset points",
@@ -3376,6 +3403,7 @@ class Plotter(tk.Tk):
                             **style,
                         )
                     )
+        numbered: dict[str, Any] = style | {"color": theme.ERROR, "ha": "left"}
         for n, (x, y) in enumerate(read["points"], 1):
             marks.append(
                 ax.scatter(
@@ -3393,7 +3421,7 @@ class Plotter(tk.Tk):
                     str(n),
                     (x, y),
                     xytext=(6, 4),
-                    **(style | {"color": theme.ERROR, "ha": "left"}),
+                    **numbered,
                 )
             )
 
@@ -3661,9 +3689,11 @@ class Plotter(tk.Tk):
             for artist, key in self.curves.get(cell, {}).items():
                 artist.set_color(curves_here[key])
             ax = self.axes.get(cell)
-            if ax and ax.get_legend():  # the legend keeps its own copy of each colour
-                for handle, artist in zip(ax.get_legend().legend_handles, ax.lines):
-                    handle.set_color(artist.get_color())
+            legend = ax.get_legend() if ax else None
+            if ax and legend:  # the legend keeps its own copy of each colour
+                for handle, artist in zip(legend.legend_handles, ax.lines):
+                    if isinstance(handle, Line2D):
+                        handle.set_color(artist.get_color())
         self._show_style(colours[p.selected], move_picker)
         # Draw now rather than on idle: while the mouse is dragging in the
         # picker, idle callbacks can be held off and the line never repaints.
@@ -3755,7 +3785,7 @@ class Plotter(tk.Tk):
             if cell in self.panels:
                 p.selected = min(self.panels[cell].selected, len(p.lines) - 1)
         self.layout, self.panels, self.links = layout, panels, links
-        if selected in panels:
+        if selected is not None and selected in panels:
             self.selected = selected
         elif self.selected not in panels:
             self.selected = (0, 0)
@@ -3836,7 +3866,7 @@ class Plotter(tk.Tk):
         selected = data.get("selected")
         try:
             selected = session.key_cell(selected)
-        except (AttributeError, ValueError):
+        except AttributeError, ValueError:
             selected = None
         self._restore(data, selected)
         if isinstance(data.get("save_as"), str):
@@ -4143,7 +4173,7 @@ class Plotter(tk.Tk):
             return
         # The selection frame is for the screen, not the saved figure, and so
         # are Measure's marks unless their panel keeps them.
-        selected, self.selected = self.selected, None
+        selected, self.selected = self.selected, (-1, -1)  # no panel
         for cell in self.axes:
             self._frame(cell)
         hidden = [
@@ -4156,7 +4186,7 @@ class Plotter(tk.Tk):
         for artist in hidden:
             artist.set_visible(False)
         options = self._save_options()
-        size = self.fig.get_size_inches()
+        width, height = self.fig.get_size_inches()
         try:
             if (
                 options["size"] == "custom"
@@ -4168,7 +4198,7 @@ class Plotter(tk.Tk):
                 out_dir / name, dpi=options["dpi"], transparent=options["transparent"]
             )
         finally:
-            self.fig.set_size_inches(size, forward=False)
+            self.fig.set_size_inches(width, height, forward=False)
             for artist in hidden:
                 artist.set_visible(True)
             self.selected = selected

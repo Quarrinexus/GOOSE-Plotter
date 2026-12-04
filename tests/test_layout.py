@@ -85,7 +85,9 @@ def drag(app, start, end):
         ("motion_notify_event", end, None),
         ("button_release_event", end, MouseButton.LEFT),
     ):
-        MouseEvent(name, app.canvas, x, y, button=button)._process()
+        app.canvas.callbacks.process(
+            name, MouseEvent(name, app.canvas, x, y, button=button)
+        )
 
 
 def test_dragging_a_gap_resizes_its_two_sides_in_one_undo_step(app):

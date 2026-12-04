@@ -11,6 +11,7 @@ Tk draws a disabled button's picture stippled, so buttons that can't be used
 do nothing when clicked (`enable`)."""
 
 import tkinter as tk
+from typing import Any
 
 from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
 from PIL import Image, ImageDraw, ImageTk
@@ -133,6 +134,8 @@ class Toolbar(NavigationToolbar2Tk):
     """matplotlib's toolbar with GOOSE's look; see the module's docstring."""
 
     toolitems = _without_save(NavigationToolbar2Tk.toolitems)
+    # matplotlib's view history; its stubs leave it (and its _pos, read below) out
+    _nav_stack: Any
 
     def __init__(self, canvas, window):
         self.icons = {}  # button -> (normal, faint, on) PhotoImages, kept alive

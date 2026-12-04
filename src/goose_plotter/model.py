@@ -243,6 +243,7 @@ class Line:
     def parts(self):
         """(run, y part, x part, the steps that do anything) as they'd appear
         in a filename and the legend."""
+        assert self.shown is not None, "parts() of a line not drawn yet"
         run, x, x_fn, y, y_fn, steps = self.shown
         return (
             run,
@@ -280,7 +281,7 @@ def _shares(values, n):
     ones (or anything else), so equal layouts compare and save equal."""
     try:
         shares = tuple(round(float(v), 3) for v in values)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return ()
     if (
         len(shares) != n
@@ -356,7 +357,7 @@ class Layout:
             widths = list(self.widths)
             widths[r] = tuple(w for i, w in enumerate(self.col_widths(r)) if i != c)
             counts = self.counts[:r] + (self.counts[r] - 1,) + self.counts[r + 1 :]
-            return Layout(counts, self.heights, widths)
+            return Layout(counts, self.heights, tuple(widths))
         heights = self.row_heights()
         return Layout(
             self.counts[:r] + self.counts[r + 1 :],
@@ -368,9 +369,10 @@ class Layout:
         """With new `heights`, or new `widths` for `row`."""
         if heights is not None:
             return Layout(self.counts, heights, self.widths)
+        assert row is not None, "widths need their row"
         rows = list(self.widths)
         rows[row] = widths
-        return Layout(self.counts, self.heights, rows)
+        return Layout(self.counts, self.heights, tuple(rows))
 
     def plain(self):
         return {

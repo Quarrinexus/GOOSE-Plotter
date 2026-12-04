@@ -144,7 +144,7 @@ def _function_errors(function, values, x, residual):
         if not np.isfinite(jacobian).all():
             return [None] * len(params)
         return _errors(jacobian, residual)
-    except (ValueError, NameError, TypeError):
+    except ValueError, NameError, TypeError:
         return [None] * len(values)
 
 

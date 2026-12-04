@@ -15,7 +15,7 @@ def load_settings():
     """The saved settings, e.g. {'data_dir': '...', 'output_dir': '...'}, or {}."""
     try:
         settings = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):  # first run, or a file mangled by hand
+    except OSError, ValueError:  # first run, or a file mangled by hand
         return {}
     return settings if isinstance(settings, dict) else {}
 

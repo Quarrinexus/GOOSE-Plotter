@@ -213,6 +213,6 @@ def _source(data, grid):
     """The cell in `data`'s "source", if it's one of the grid's."""
     try:
         source = key_cell(data["source"])
-    except (TypeError, KeyError, ValueError, AttributeError):
+    except TypeError, KeyError, ValueError, AttributeError:
         return None
     return source if source in grid else None

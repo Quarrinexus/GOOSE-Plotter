@@ -98,10 +98,10 @@ def detect_format(lines):
     # Column names: the non-blank line just above the numbers, if it fits.
     header = next((i for i in range(start - 1, -1, -1) if lines[i].strip()), None)
     names = _fields(lines[header], DELIMITERS[name]) if header is not None else []
-    fits = len(names) == width and len(set(names)) == width
+    fits = header is not None and len(names) == width and len(set(names)) == width
     return {
         "delimiter": name,
-        "header_line": header + 1 if fits else 0,
+        "header_line": header + 1 if fits and header is not None else 0,
         "data_line": start + 1,
     }
 
