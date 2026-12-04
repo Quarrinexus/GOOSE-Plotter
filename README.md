@@ -9,54 +9,69 @@ delimiter are detected automatically.
 
 ## Install
 
-### Linux and macOS
-
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/):
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
+   On Linux and macOS:
    ```bash
    curl -LsSf https://astral.sh/uv/install.sh | sh
    ```
-2. Get the code:
-   ```bash
-   uv tool install https://github.com/Quarrinexus/GOOSE-Plotter.git
-   ```
-   This also downloads Python 3.15 and the dependencies.
-3. Run it.
-   ```bash
-   goose-plotter
-   ```
-
-### Windows
-
-In PowerShell:
-
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/),
-   then close and reopen PowerShell so the `uv` command is found:
+   On Windows, in PowerShell:
    ```powershell
    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
    ```
-2. Get the code, either with [Git for Windows](https://git-scm.com/download/win):
-   ```powershell
-   uv tool install https://github.com/Quarrinexus/GOOSE-Plotter.git
+   Then close and reopen the terminal so the `uv` command is found.
+2. Install GOOSE Plotter. This needs [Git](https://git-scm.com/downloads)
+   (on Windows, [Git for Windows](https://git-scm.com/download/win)):
+   ```bash
+   uv tool install git+https://github.com/Quarrinexus/GOOSE-Plotter.git
    ```
-   As on Linux, this also downloads Python 3.15 and the dependencies.
-3. Run it.
-   ```powershell
+   Without Git, install it from GitHub's ZIP instead:
+   ```bash
+   uv tool install https://github.com/Quarrinexus/GOOSE-Plotter/archive/refs/heads/master.zip
+   ```
+   Either way uv downloads Python 3.15 (Tk included) if it's needed, and
+   the dependencies, into a place of their own.
+3. Run it, from any folder:
+   ```bash
    goose-plotter
    ```
+   If the command isn't found, run `uv tool update-shell` and open a new
+   terminal.
 
-Settings are kept in `C:\Users\<you>\.config\goose-plotter\settings.json`.
+`uv tool uninstall goose-plotter` removes it.
+
+### From a copy of the code
+
+To change the code, or run it without installing, clone it and use
+`uv run` from the project folder; the first run sets up `.venv`:
+
+```bash
+git clone https://github.com/Quarrinexus/GOOSE-Plotter.git
+cd GOOSE-Plotter
+uv run goose-plotter
+```
 
 ## Update
 
-From the project folder, get the latest code:
+If you installed it with Git:
 
 ```bash
 uv tool upgrade goose-plotter
 ```
 
-Your settings (`~/.config/goose-plotter/settings.json`) and each data folder's
-`goose-plotter.json` profile live outside the main folder, so updating
-keeps them.
+If you installed it from the ZIP, run the same install again with
+`--reinstall`:
+
+```bash
+uv tool install --reinstall https://github.com/Quarrinexus/GOOSE-Plotter/archive/refs/heads/master.zip
+```
+
+In a copy of the code, `git pull`; the next `uv run goose-plotter` picks up
+the new code, and any new dependencies, by itself.
+
+Your settings (`~/.config/goose-plotter/settings.json`; on Windows
+`C:\Users\<you>\.config\goose-plotter\settings.json`) and each data
+folder's `goose-plotter.json` profile are kept apart from the program, so
+updating keeps them.
 
 ## Use
 
@@ -113,10 +128,9 @@ stay until it's done or cancelled.
     too, as the slope counts as spread; lower the Threshold, or cut it out.
   - **Fit residual**: fits a polynomial of the chosen **Polynomial
     degree** (5 to start with) to the line as it is at that step, against
-    the plotted x (so in 1/B with a `1/x` function), and leaves the
-    residual, the data minus the fit: the background taken off, the
-    oscillations left for the steps after it. The legend and y label mark
-    it with "−".
+    the plotted x (so in 1/B with a `1/x` function), and takes it off,
+    leaving the residual (data minus fit): the oscillations, for the steps
+    after it. The legend and y label mark it with "−".
   - **Smooth**: moving average, median or Savitzky–Golay (with its
     polynomial order) over a window of points, taken in the order they were
     recorded; SG needs an odd window. Or set the window in **x units**: the
@@ -130,8 +144,9 @@ stay until it's done or cancelled.
     line as it is at that step and draws it over the line, dashed, in a
     colour of its own and with its own legend entry ("fit: ..."). It
     leaves the line as it was, so it usually goes last: e.g. Cut, Fit
-    residual, Smooth, then Fit curve `A * sin(B * x + C) + D` to the oscillation left.
-    A Fit curve before an FFT or Derivative isn't drawn, being in the data's units.
+    residual, Smooth, then Fit curve `A * sin(B * x + C) + D` to the
+    oscillation left. A Fit curve isn't drawn while an FFT or Derivative
+    after it is on, being in the data's units.
     If its fit fails, the reason shows in red and the line is still drawn.
     Tick **Show only fit** to draw the fit instead of the data: the line
     then *is* its fit, in its FFT and Measure too, and the steps after it

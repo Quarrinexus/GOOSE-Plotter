@@ -1172,7 +1172,7 @@ class Plotter(tk.Tk):
         """The selected line's steps in the list, and the chosen one's settings."""
         l = self.panel.line
         l.step = max(0, min(l.step, len(l.steps) - 1))
-        # A Fit residual's "−" (data minus fit) is in its name here, though not in the legend.
+        # The legend's "−" for a Fit residual is left out: the kind's name already says it.
         rows = [
             f"{i + 1}  {KINDS[s.kind]}  {plain(s.describe().removeprefix('− '))}"
             + ("" if s.on else "  " + "(off)")
