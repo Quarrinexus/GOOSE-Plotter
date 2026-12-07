@@ -37,7 +37,19 @@ delimiter are detected automatically.
    If the command isn't found, run `uv tool update-shell` and open a new
    terminal.
 
-`uv tool uninstall goose-plotter` removes it.
+4. Optionally, add it to your app menu (with its icon), so it starts
+   without a terminal:
+   ```bash
+   goose-plotter --install-desktop
+   ```
+   On Linux this writes `~/.local/share/applications/goose-plotter.desktop`
+   and icons under `~/.local/share/icons/hicolor`; on macOS
+   `~/Applications/GOOSE Plotter.app`; on Windows a Start Menu shortcut,
+   `GOOSE Plotter`. The launcher starts the copy you ran this from, so run
+   it again after reinstalling from scratch.
+
+`uv tool uninstall goose-plotter` removes it (delete the launcher above
+too, if you made one).
 
 ### From a copy of the code
 

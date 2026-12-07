@@ -60,6 +60,7 @@ mirror. If that folder isn't around this repo, use whatever data folder
 | `toolbar.py` | the plot's toolbar: matplotlib's, with drawn icons and the theme's look, plus Layout and Delete panel |
 | `widgets.py` | the line and axes editors, colour picker, layout grid, overwrite question, `TabStrip`, `StepList`, `Tooltip`, `key_of` |
 | `session.py` | panels and lines to and from JSON-ready data, for session files and undo |
+| `desktop.py`, `__init__.py` | `--install-desktop`: an app-menu launcher (Linux `.desktop`, macOS `.app`, Windows Start Menu) running `python -m goose_plotter` |
 | `theme.py` | the window's colours and ttk styling; use its names, not hex codes, in Tk widgets |
 
 ## How a line is drawn
