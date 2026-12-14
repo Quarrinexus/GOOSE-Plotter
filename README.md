@@ -64,7 +64,17 @@ uv run goose-plotter
 
 ## Update
 
-If you installed it with Git:
+Installed with `uv tool install` (either way above), GOOSE Plotter updates
+itself: a few seconds after it starts it looks on GitHub for anything
+newer (with Git, any new commit; from the ZIP, a new version number), and
+if there is, installs it with uv in the background, saying so under the
+controls. The new copy is used from the next start. On Windows, where a
+running program's files can't be replaced, it's installed as GOOSE Plotter
+closes. Offline, nothing is said. **Update by itself** and **Check now**
+under Files turn this off and check by hand. A copy of the code (below)
+isn't updated this way.
+
+To update by hand, if you installed it with Git:
 
 ```bash
 uv tool upgrade goose-plotter
@@ -103,6 +113,9 @@ stay until it's done or cancelled.
 
 - **Data / Output folder** (under Files): choose with Browse...; both are
   remembered in `~/.config/goose-plotter/settings.json` (see Windows above).
+- **Updates** (under Files): **Update by itself** (on to start with) looks
+  for a newer GOOSE Plotter at each start and installs it (see Update);
+  **Check now** looks straight away and says what it found.
 - **Data format...** (under Files): set the delimiter, column-name line and
   first data line by hand, with a preview. Opens by itself when a file's layout
   can't be detected. Saved for the whole data folder in its profile.

@@ -60,6 +60,7 @@ mirror. If that folder isn't around this repo, use whatever data folder
 | `toolbar.py` | the plot's toolbar: matplotlib's, with drawn icons and the theme's look, plus Layout and Delete panel |
 | `widgets.py` | the line and axes editors, colour picker, layout grid, overwrite question, `TabStrip`, `StepList`, `Tooltip`, `key_of` |
 | `session.py` | panels and lines to and from JSON-ready data, for session files and undo |
+| `updater.py` | updating itself: how it was installed (uv tool from Git or the ZIP, a clone, other), what's newer on GitHub, the uv command; the window runs it on a thread from `check_updates` |
 | `desktop.py`, `__init__.py` | `--install-desktop`: an app-menu launcher (Linux `.desktop`, macOS `.app`, Windows Start Menu) running `python -m goose_plotter` |
 | `theme.py` | the window's colours and ttk styling; use its names, not hex codes, in Tk widgets |
 
@@ -397,6 +398,19 @@ controls' tab, settings) stays out.
   area pinned below it; the scrollbar shows only when the column is taller
   than the window, in a slot that keeps its width either way so the plot
   doesn't shift.
+
+## Updating itself
+
+`Plotter.check_updates` runs at start (`UPDATE_DELAY` after, if the
+`auto_update` setting isn't False) and from Check now. Only a `uv tool`
+install updates (`updater.installed`, from `direct_url.json` and uv's
+`uv-receipt.toml`); `uv run` in a clone is "copy" and is left alone. The
+network and uv run on a thread that leaves its answer in
+`self.update_job` for `_wait_for_update` to show, as Tk isn't
+thread-safe. Nothing restarts the window (that would lose unsaved work):
+the update is used from the next start, and on Windows
+(`updater.WHILE_RUNNING` False) it's run by a detached shell at exit. The
+`app` fixture turns `auto_update` off so tests stay off the network.
 
 ## Testing by script
 

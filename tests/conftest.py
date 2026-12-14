@@ -82,7 +82,10 @@ def settings_file(tmp_path, monkeypatch):
 def app(data_dir, settings_file, tmp_path, monkeypatch):
     """The window on the made-up data folder. Skipped where there's no display."""
     output = tmp_path / "output"
-    settings.save_settings({"data_dir": str(data_dir), "output_dir": str(output)})
+    # No looking for updates at start: tests stay off the network.
+    settings.save_settings(
+        {"data_dir": str(data_dir), "output_dir": str(output), "auto_update": False}
+    )
     from goose_plotter import plotter
 
     try:

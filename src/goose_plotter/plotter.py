@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import math
+import threading
 import tkinter as tk
 from collections.abc import Callable
 from dataclasses import replace
@@ -32,6 +33,7 @@ from goose_plotter import (
     spectrum,
     splicing,
     theme,
+    updater,
 )
 from goose_plotter.axis_functions import apply_function, is_identity, rename
 from goose_plotter.columns import label, lookup, with_unit, without_unit
@@ -102,6 +104,7 @@ def plain(text):
 
 # How long after a spinbox arrow's last step the change is applied, see _soon.
 SPIN_PAUSE = 250  # ms
+UPDATE_DELAY = 3000  # ms after start before looking for an update
 
 # Where notes in the controls column wrap.
 WRAP = 270
@@ -302,6 +305,19 @@ class Plotter(tk.Tk):
         ttk.Button(buttons, text="Save session...", command=self.save_session).pack(
             side=tk.LEFT, padx=(6, 0)
         )
+        ttk.Label(files, text="Updates").pack(anchor=tk.W, pady=(10, 2))
+        buttons = ttk.Frame(files)
+        buttons.pack(anchor=tk.W, pady=(0, 2))
+        self.auto_update = tk.BooleanVar(value=self.settings.get("auto_update", True))
+        ttk.Checkbutton(
+            buttons,
+            text="Update by itself",
+            variable=self.auto_update,
+            command=self._set_auto_update,
+        ).pack(side=tk.LEFT)
+        ttk.Button(
+            buttons, text="Check now", command=lambda: self.check_updates(asked=True)
+        ).pack(side=tk.LEFT, padx=(6, 0))
         ttk.Separator(controls).pack(fill=tk.X, pady=(10, 8))
         # Labels beside their boxes, not above, to keep the column short.
         row = ttk.Frame(controls)
@@ -468,6 +484,12 @@ class Plotter(tk.Tk):
         self._load_controls()
         if profile_error:
             self._say(profile_error, error=True)
+        # A check or install under way: a list its thread puts the answer in.
+        self.update_job = None
+        self.updated = ""  # what this run has installed, so it isn't installed twice
+        if self.auto_update.get():
+            # Once the window is up, so starting isn't held up by the network.
+            self.after(UPDATE_DELAY, self.check_updates)
 
     def _panel_buttons(self):
         """Layout and Delete panel, between the cursor's coordinates and
@@ -3943,6 +3965,85 @@ class Plotter(tk.Tk):
             self.status_timer = self.after(
                 self.INFO_SECONDS * 1000, self._expire_status
             )
+
+    # --- updating GOOSE Plotter itself --------------------------------------
+
+    def _set_auto_update(self):
+        self.settings["auto_update"] = self.auto_update.get()
+        try:
+            save_settings(self.settings)
+        except OSError as err:
+            self._say(f"Couldn't save settings: {err}", error=True)
+        if self.auto_update.get():
+            self.check_updates()
+
+    def check_updates(self, asked=False):
+        """Look on GitHub for a newer GOOSE Plotter and install it with uv,
+        on a thread, so the window carries on. `asked` (Check now) says what
+        it found either way; the check at start is quiet unless it updates,
+        as a lab machine may well be offline."""
+        install = updater.installed()
+        if install.kind not in ("git", "zip"):
+            if asked:
+                self._say(
+                    f"This copy doesn't update by itself: {updater.manual(install)}."
+                )
+            return
+        if self.update_job is not None:
+            return
+        if self.updated:
+            if asked:
+                self._say(self._updated_text())
+            return
+        result = []
+        self.update_job = result
+        if asked:
+            self._say("Looking for updates...")
+
+        def work():
+            try:
+                found = updater.check(install)
+            except (OSError, ValueError) as err:
+                result.append(("unreachable", str(err)))
+                return
+            if not found:
+                result.append(("current", install.version))
+            elif not updater.WHILE_RUNNING:
+                done = updater.install_at_exit(install)
+                result.append(("at exit" if done else "failed", found))
+            else:
+                worked, said = updater.install_now(install)
+                result.append(("installed", found) if worked else ("failed", said))
+
+        threading.Thread(target=work, daemon=True).start()
+        self._wait_for_update(install, asked)
+
+    def _wait_for_update(self, install, asked):
+        """Tk isn't thread-safe, so the thread leaves its answer in a list
+        and this looks for it."""
+        if not self.update_job:
+            self.after(200, self._wait_for_update, install, asked)
+            return
+        (what, detail), self.update_job = self.update_job[0], None
+        if what in ("installed", "at exit"):
+            self.updated = detail
+            self._say(self._updated_text())
+        elif what == "failed":
+            self._say(
+                f"Couldn't update ({detail}). To update by hand: {updater.manual(install)}",
+                error=True,
+            )
+        elif asked and what == "current":
+            self._say(f"GOOSE Plotter is up to date ({detail}).")
+        elif asked:
+            self._say(
+                f"Couldn't reach GitHub to check for updates: {detail}", error=True
+            )
+
+    def _updated_text(self):
+        if not updater.WHILE_RUNNING:
+            return f"Update found ({self.updated}): it's installed when GOOSE Plotter closes."
+        return f"Updated ({self.updated}): it's used from the next start."
 
     def _expire_status(self):
         self.status_timer = None
